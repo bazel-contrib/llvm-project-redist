@@ -288,6 +288,15 @@ class TransformModuleBaselineTest(unittest.TestCase):
         for name in ("gmp", "mpfr"):
             self.assertIn(f'bazel_dep(name = "{name}"', content)
 
+    def test_baseline_adds_protobuf_from_llvm_20(self) -> None:
+        # clang's overlay loads proto rules from @com_google_protobuf from 20 on.
+        dep = 'bazel_dep(name = "protobuf", version = "35.0", repo_name = "com_google_protobuf")'
+        transform_module(self.src, "19.1.0.bcr.1")
+        self.assertNotIn("protobuf", (self.src / "MODULE.bazel").read_text())
+        for version in ("20.1.0", "21.1.0.bcr.2"):
+            transform_module(self.src, version)
+            self.assertIn(dep, (self.src / "MODULE.bazel").read_text())
+
     def test_baseline_has_module_name_and_version(self) -> None:
         transform_module(self.src, "17.0.3.bcr.5")
         content = (self.src / "MODULE.bazel").read_text()

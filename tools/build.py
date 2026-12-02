@@ -323,13 +323,14 @@ def apply_patches(src_dir: Path, patch_dir: Path) -> int:
 
 
 # Baseline MODULE.bazel for releases that predate utils/bazel/MODULE.bazel
-# (17.x through 19.x). The dependency list mirrors the shape of upstream's
+# (17.x through 21.x). The dependency list mirrors the shape of upstream's
 # MODULE.bazel (utils/bazel/MODULE.bazel on main, last synced with
 # https://github.com/llvm/llvm-project/pull/236893): a compatibility floor the
 # published module is tested against, then latest pins that track upstream.
-# Modules upstream only needs for newer overlays (protobuf, libxml2, nanobind,
-# vulkan_headers, xz, mpc) are left out because nothing in these overlays
-# reaches them.
+# A module upstream only needs for newer overlays is added from the first
+# major whose overlay reaches it (see _BASELINE_DEPS_SINCE); libxml2,
+# nanobind, vulkan_headers and xz are left out because no overlay in this
+# range reaches them.
 #
 # rules_cc must be floored at 0.2.25. Earlier releases cannot configure a
 # clang-cl toolchain at all: the `USE_CLANG_CL=1` branch of `_get_msvc_vars`
@@ -349,7 +350,7 @@ module(name = "llvm-project", version = "{version}")
 # Compatibility floor: the oldest version of each dep this module is tested
 # against. Downstream consumers may override to any version >= this.
 bazel_dep(name = "apple_support", version = "2.6.1", repo_name = "build_bazel_apple_support")
-bazel_dep(name = "rules_cc", version = "0.2.25")
+{floor_deps}bazel_dep(name = "rules_cc", version = "0.2.25")
 
 # Keep below 2.0: from 2.0.0, py_binary on Windows requires symlink privileges
 # (https://github.com/bazel-contrib/rules_python/issues/3792).
@@ -369,6 +370,32 @@ bazel_dep(name = "mpfr", version = "4.2.2.bcr.5")
 bazel_dep(name = "libpfm", version = "4.13.0", repo_name = "pfm")
 """
 
+# Baseline dependencies an overlay only reaches from a given LLVM major on, as
+# (first major, tier, bazel_dep line). "floor" lines join the compatibility
+# floor, in upstream's order.
+#
+# protobuf: clang/BUILD.bazel gained proto_library/cc_proto_library targets for
+# clang-fuzzer in 20 (0e417a700f36), and Bazel 9 only has those rules through
+# @com_google_protobuf, so the whole clang package fails to load without it.
+# Same pin and repo_name as upstream's MODULE.bazel (930066f6e4e4).
+_BASELINE_DEPS_SINCE = (
+    (20, "floor", 'bazel_dep(name = "protobuf", version = "35.0", repo_name = "com_google_protobuf")'),
+)
+
+
+def _llvm_major(version: str) -> int:
+    return int(version.split(".", 1)[0])
+
+
+def _baseline_module_source(version: str) -> str:
+    """The baseline MODULE.bazel for *version* (an LLVM or ``.bcr.N`` version)."""
+    major = _llvm_major(version)
+    floor = [line for since, tier, line in _BASELINE_DEPS_SINCE if tier == "floor" and major >= since]
+    return _BASELINE_MODULE_BAZEL.format(
+        version=version,
+        floor_deps="".join(f"{line}\n" for line in floor),
+    )
+
 
 def transform_module(src_dir: Path, version: str) -> None:
     """Transform the upstream ``MODULE.bazel`` or generate a baseline."""
@@ -381,7 +408,7 @@ def transform_module(src_dir: Path, version: str) -> None:
         output.write_text(result)
     else:
         logging.info("No upstream MODULE.bazel, generating baseline")
-        output.write_text(_BASELINE_MODULE_BAZEL.format(version=version))
+        output.write_text(_baseline_module_source(version))
 
 
 def transform_extensions(src_dir: Path) -> None:
