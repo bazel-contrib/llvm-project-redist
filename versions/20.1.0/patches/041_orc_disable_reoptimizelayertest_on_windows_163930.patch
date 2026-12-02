@@ -1,0 +1,14 @@
+# Upstream-Commit: https://github.com/llvm/llvm-project/commit/d4f862aa85ca4111f0a611648c144b80034c4f30
+diff --git a/llvm/unittests/ExecutionEngine/Orc/ReOptimizeLayerTest.cpp b/llvm/unittests/ExecutionEngine/Orc/ReOptimizeLayerTest.cpp
+index 991b12def..b7b4fc098 100644
+--- a/llvm/unittests/ExecutionEngine/Orc/ReOptimizeLayerTest.cpp
++++ b/llvm/unittests/ExecutionEngine/Orc/ReOptimizeLayerTest.cpp
+@@ -41,7 +41,7 @@ protected:
+ 
+     // COFF-ARM64 is not supported yet
+     auto Triple = JTMB->getTargetTriple();
+-    if (Triple.isOSBinFormatCOFF() && Triple.isAArch64())
++    if (Triple.isOSBinFormatCOFF())
+       GTEST_SKIP();
+ 
+     // SystemZ is not supported yet.

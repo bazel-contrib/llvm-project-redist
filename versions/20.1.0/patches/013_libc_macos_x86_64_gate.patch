@@ -1,0 +1,114 @@
+# Proposed upstream as a PR from the bazel-libc-macos-x86_64 branch (the same
+# `macos_x86_64` config_setting and LIBC_INCOMPATIBLE_WITH_MACOS_X86_64 gate;
+# the MPFR wrapper picks it up in the third-party deps patch). The Darwin
+# backend is arm64-only: src/__support/OSUtil/darwin/syscall.h #errors
+# "Unsupported architecture", which takes down __support_osutil_io and with it
+# the unit test logger, printf_converter and every libc test on an Intel Mac.
+# CMake has no darwin/x86_64 libc config that builds either.
+#
+# 19.x also carried a rule-level Windows gate in this patch. It is dropped
+# here on purpose: this release has src/__support/OSUtil/windows/, so libc on
+# Windows is handled per target, as upstream does.
+diff --git a/libc/BUILD.bazel b/libc/BUILD.bazel
+index b9847caa9..ab5f71b62 100644
+--- a/libc/BUILD.bazel
++++ b/libc/BUILD.bazel
+@@ -53,6 +53,17 @@ config_setting(
+ 
+ ################################## Base Config #################################
+ 
++# LLVM libc's Darwin backend is arm64-only: src/__support/OSUtil/darwin/
++# syscall.h #errors "Unsupported architecture" on anything else. The build
++# rules mark every libc target incompatible with this platform.
++config_setting(
++    name = "macos_x86_64",
++    constraint_values = [
++        "@platforms//cpu:x86_64",
++        "@platforms//os:macos",
++    ],
++)
++
+ libc_support_library(
+     name = "__support_macros_config",
+     hdrs = ["src/__support/macros/config.h"],
+diff --git a/libc/libc_build_rules.bzl b/libc/libc_build_rules.bzl
+index aaaf2d7ee..9ff6f49af 100644
+--- a/libc/libc_build_rules.bzl
++++ b/libc/libc_build_rules.bzl
+@@ -45,7 +45,16 @@ def libc_release_copts():
+     })
+     return copts + platform_copts
+ 
+-def _libc_library(name, copts = [], deps = [], local_defines = [], **kwargs):
++# LLVM libc's Darwin backend is arm64-only (src/__support/OSUtil/darwin/
++# syscall.h #errors "Unsupported architecture" otherwise), so on an Intel Mac
++# every target that reaches __support_osutil_io fails to compile. Mark them
++# incompatible there so `bazel build //...` skips them instead of failing.
++LIBC_INCOMPATIBLE_WITH_MACOS_X86_64 = select({
++    Label(":macos_x86_64"): ["@platforms//:incompatible"],
++    "//conditions:default": [],
++})
++
++def _libc_library(name, copts = [], deps = [], local_defines = [], target_compatible_with = [], **kwargs):
+     """Internal macro to serve as a base for all other libc library rules.
+ 
+     Args:
+@@ -53,14 +62,20 @@ def _libc_library(name, copts = [], deps = [], local_defines = [], **kwargs):
+       copts: The special compiler options for the target.
+       deps: The list of target dependencies if any.
+       local_defines: The list of target local_defines if any.
++      target_compatible_with: Constraints for the cc_library rule.
+       **kwargs: All other attributes relevant for the cc_library rule.
+     """
++
++    # The Darwin backend only supports arm64; see the macos_x86_64 setting.
++    target_compatible_with = target_compatible_with + LIBC_INCOMPATIBLE_WITH_MACOS_X86_64
++
+     cc_library(
+         name = name,
+         copts = copts + libc_common_copts(),
+         local_defines = local_defines + LIBC_CONFIGURE_OPTIONS,
+         deps = deps,
+         linkstatic = 1,
++        target_compatible_with = target_compatible_with,
+         **kwargs
+     )
+ 
+diff --git a/libc/test/libc_test_rules.bzl b/libc/test/libc_test_rules.bzl
+index cb0603ed2..14d32dc9e 100644
+--- a/libc/test/libc_test_rules.bzl
++++ b/libc/test/libc_test_rules.bzl
+@@ -13,10 +13,15 @@ When performing tests we make sure to always use the internal version.
+ """
+ 
+ load("@rules_cc//cc:cc_test.bzl", "cc_test")
+-load("//libc:libc_build_rules.bzl", "libc_common_copts", "libc_internal_target")
++load(
++    "//libc:libc_build_rules.bzl",
++    "LIBC_INCOMPATIBLE_WITH_MACOS_X86_64",
++    "libc_common_copts",
++    "libc_internal_target",
++)
+ load("//libc:libc_configure_options.bzl", "LIBC_CONFIGURE_OPTIONS")
+ 
+-def libc_test(name, srcs, libc_function_deps = [], copts = [], deps = [], local_defines = [], **kwargs):
++def libc_test(name, srcs, libc_function_deps = [], copts = [], deps = [], local_defines = [], target_compatible_with = [], **kwargs):
+     """Add target for a libc test.
+ 
+     Args:
+@@ -26,6 +31,7 @@ def libc_test(name, srcs, libc_function_deps = [], copts = [], deps = [], local_
+       copts: The list of options to add to the C++ compilation command.
+       deps: The list of other libraries to be linked in to the test target.
+       local_defines: The list of target local_defines if any.
++      target_compatible_with: Constraints for the cc_test rule.
+       **kwargs: Attributes relevant for a libc_test. For example, name, srcs.
+     """
+     all_function_deps = libc_function_deps + ["//libc:errno"]
+@@ -43,5 +49,7 @@ def libc_test(name, srcs, libc_function_deps = [], copts = [], deps = [], local_
+         ] + deps,
+         copts = copts + libc_common_copts(),
+         linkstatic = 1,
++        # The Darwin backend only supports arm64; see //libc:macos_x86_64.
++        target_compatible_with = target_compatible_with + LIBC_INCOMPATIBLE_WITH_MACOS_X86_64,
+         **kwargs
+     )
