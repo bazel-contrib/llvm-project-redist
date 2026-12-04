@@ -1,0 +1,13 @@
+# Upstream-Commit: https://github.com/llvm/llvm-project/commit/267e293510ad0e273443bc1b6c3655f6307e3992
+diff --git a/clang/BUILD.bazel b/clang/BUILD.bazel
+index a031ade39..67c9c79c9 100644
+--- a/clang/BUILD.bazel
++++ b/clang/BUILD.bazel
+@@ -666,6 +666,7 @@ genrule(
+         "echo '#define CLANG_VERSION_MAJOR_STRING \"{major}\"' >> $@\n" +
+         "echo '#define CLANG_VERSION_MINOR {minor}' >> $@\n" +
+         "echo '#define CLANG_VERSION_PATCHLEVEL {patch}' >> $@\n" +
++        "echo '#define MAX_CLANG_ABI_COMPAT_VERSION {major}' >> $@\n" +
+         "echo '#define CLANG_VERSION_STRING \"{vers}\"' >> $@\n"
+     ).format(
+         major = LLVM_VERSION_MAJOR,
