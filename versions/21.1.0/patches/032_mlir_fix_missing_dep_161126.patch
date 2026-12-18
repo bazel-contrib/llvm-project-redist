@@ -1,0 +1,71 @@
+# Upstream-Commit: https://github.com/llvm/llvm-project/commit/eb420fd669523fa4d8875d43b76326048c52698b
+diff --git a/mlir/BUILD.bazel b/mlir/BUILD.bazel
+index 267613f7e..6901539e0 100644
+--- a/mlir/BUILD.bazel
++++ b/mlir/BUILD.bazel
+@@ -5997,6 +5997,7 @@ cc_library(
+         ":DialectUtils",
+         ":GPUDialect",
+         ":IR",
++        ":InferIntRangeInterface",
+         ":LLVMDialect",
+         ":NVVMOpsIncGen",
+         ":NVVMRequiresSMTraitsIncGen",
+@@ -6200,6 +6201,7 @@ cc_library(
+         ":BytecodeOpInterface",
+         ":GPUDialect",
+         ":IR",
++        ":InferIntRangeInterface",
+         ":LLVMDialect",
+         ":ROCDLOpsIncGen",
+         ":SideEffectInterfaces",
+@@ -6569,6 +6571,7 @@ cc_library(
+         ":IR",
+         ":InferTypeOpInterface",
+         ":SMTIncGen",
++        ":SideEffectInterfaces",
+         ":Support",
+         "//llvm:Support",
+     ],
+@@ -11560,6 +11563,7 @@ cc_library(
+     srcs = glob(["lib/Dialect/Transform/PDLExtension/*.cpp"]),
+     hdrs = glob(["include/mlir/Dialect/Transform/PDLExtension/*.h"]),
+     deps = [
++        ":BytecodeOpInterface",
+         ":IR",
+         ":PDLDialect",
+         ":PDLInterpDialect",
+@@ -11631,6 +11635,7 @@ cc_library(
+     srcs = glob(["lib/Dialect/Transform/IRDLExtension/*.cpp"]),
+     hdrs = glob(["include/mlir/Dialect/Transform/IRDLExtension/*.h"]),
+     deps = [
++        ":BytecodeOpInterface",
+         ":IR",
+         ":IRDLDialect",
+         ":IRDLInterfacesIncGen",
+@@ -11672,7 +11677,9 @@ cc_library(
+     srcs = glob(["lib/Dialect/Transform/DebugExtension/*.cpp"]),
+     hdrs = glob(["include/mlir/Dialect/Transform/DebugExtension/*.h"]),
+     deps = [
++        ":BytecodeOpInterface",
+         ":IR",
++        ":SideEffectInterfaces",
+         ":Support",
+         ":TransformDebugExtensionOpsIncGen",
+         ":TransformDialect",
+@@ -11709,6 +11716,7 @@ cc_library(
+     srcs = glob(["lib/Dialect/Transform/LoopExtension/*.cpp"]),
+     hdrs = glob(["include/mlir/Dialect/Transform/LoopExtension/*.h"]),
+     deps = [
++        ":BytecodeOpInterface",
+         ":IR",
+         ":LoopLikeInterface",
+         ":Rewrite",
+@@ -12703,6 +12711,7 @@ cc_library(
+         ":MPIOpsIncGen",
+         ":MPITypesIncGen",
+         ":MemRefDialect",
++        ":SideEffectInterfaces",
+         "//llvm:Support",
+     ],
+ )

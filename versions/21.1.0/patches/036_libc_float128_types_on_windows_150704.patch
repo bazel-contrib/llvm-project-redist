@@ -1,0 +1,13 @@
+# Upstream-Commit: https://github.com/llvm/llvm-project/commit/1d81dfaa8f1c9602267c82ca51c6f5b9cf9688de
+diff --git a/libc/BUILD.bazel b/libc/BUILD.bazel
+index e9d41e444..96996e2af 100644
+--- a/libc/BUILD.bazel
++++ b/libc/BUILD.bazel
+@@ -184,6 +184,7 @@ libc_support_library(
+     hdrs = ["include/llvm-libc-types/float128.h"],
+     target_compatible_with = select({
+         "@platforms//os:linux": [],
++        "@platforms//os:windows": [],
+         "//conditions:default": ["@platforms//:incompatible"],
+     }),
+     deps = [":llvm_libc_macros_float_macros"],

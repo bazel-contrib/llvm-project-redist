@@ -1,0 +1,121 @@
+# Mark MLIR's Python binding targets manual, as they were through LLVM 18.
+#
+# Upstream 914a00a9c94b (#98398, 2024-07) dropped the `manual` tags because the
+# WORKSPACE provides @pybind11 (and, from 41bd35b58bb4, @nanobind) via
+# http_archive. The generated MODULE.bazel of this redistribution does not, so
+# without the tags `bazel test //...` fails to analyze thirteen targets with
+# "No repository visible as '@pybind11'" / "'@nanobind'". This release still
+# mixes the two binding libraries; upstream finished the move to nanobind from
+# the BCR and removed the last pybind archive in 8cd0fb68a17e (#191269).
+# CMake builds none of this unless MLIR_ENABLE_BINDINGS_PYTHON is set, and lit
+# runs with MLIR_ENABLE_BINDINGS_PYTHON=0. The alternative here would be
+# `nanobind` and `pybind11_bazel` module dependencies, which is a decision
+# about the published module graph rather than about this version.
+diff --git a/mlir/BUILD.bazel b/mlir/BUILD.bazel
+index 8998b4269..598a9cc31 100644
+--- a/mlir/BUILD.bazel
++++ b/mlir/BUILD.bazel
+@@ -1029,6 +1029,7 @@ cc_library(
+     includes = [
+         "include",
+     ],
++    tags = ["manual"],  # Needs @pybind11, which the module does not provide.
+     textual_hdrs = [":MLIRBindingsPythonHeaderFiles"],
+     deps = [
+         ":CAPIIRHeaders",
+@@ -1042,6 +1043,7 @@ cc_library(
+     includes = [
+         "include",
+     ],
++    tags = ["manual"],  # Needs @pybind11, which the module does not provide.
+     textual_hdrs = [":MLIRBindingsPythonHeaderFiles"],
+     deps = [
+         ":CAPIIR",
+@@ -1055,6 +1057,7 @@ cc_library(
+     includes = [
+         "include",
+     ],
++    tags = ["manual"],  # Needs @nanobind, which the module does not provide.
+     textual_hdrs = [":MLIRBindingsPythonHeaderFiles"],
+     deps = [
+         ":CAPIIRHeaders",
+@@ -1068,6 +1071,7 @@ cc_library(
+     includes = [
+         "include",
+     ],
++    tags = ["manual"],  # Needs @nanobind, which the module does not provide.
+     textual_hdrs = [":MLIRBindingsPythonHeaderFiles"],
+     deps = [
+         ":CAPIIR",
+@@ -1116,6 +1120,7 @@ cc_library(
+     includes = [
+         "lib/Bindings/Python",
+     ],
++    tags = ["manual"],  # Needs @nanobind, which the module does not provide.
+     textual_hdrs = [":MLIRBindingsPythonCoreHeaders"],
+     deps = [
+         ":CAPIAsync",
+@@ -1140,6 +1145,7 @@ cc_library(
+     includes = [
+         "lib/Bindings/Python",
+     ],
++    tags = ["manual"],  # Needs @nanobind, which the module does not provide.
+     textual_hdrs = [":MLIRBindingsPythonCoreHeaders"],
+     deps = [
+         ":CAPIAsyncHeaders",
+@@ -1180,6 +1186,7 @@ cc_binary(
+     ],
+     linkshared = 1,
+     linkstatic = 0,
++    tags = ["manual"],  # Needs @nanobind, which the module does not provide.
+     deps = [
+         ":MLIRBindingsPythonCore",
+         ":MLIRBindingsPythonHeadersAndDeps",
+@@ -1197,6 +1204,7 @@ cc_binary(
+     ],
+     linkshared = 1,
+     linkstatic = 0,
++    tags = ["manual"],  # Needs @nanobind, which the module does not provide.
+     deps = [
+         ":CAPIIR",
+         ":CAPILinalg",
+@@ -1212,6 +1220,7 @@ cc_binary(
+     features = PYBIND11_FEATURES,
+     linkshared = 1,
+     linkstatic = 0,
++    tags = ["manual"],  # Needs @nanobind, which the module does not provide.
+     deps = [
+         ":CAPIIR",
+         ":CAPILLVM",
+@@ -1227,6 +1236,7 @@ cc_binary(
+     features = PYBIND11_FEATURES,
+     linkshared = 1,
+     linkstatic = 0,
++    tags = ["manual"],  # Needs @nanobind, which the module does not provide.
+     deps = [
+         ":CAPIIR",
+         ":CAPIQuant",
+@@ -1242,6 +1252,7 @@ cc_binary(
+     features = PYBIND11_FEATURES,
+     linkshared = 1,
+     linkstatic = 0,
++    tags = ["manual"],  # Needs @nanobind, which the module does not provide.
+     deps = [
+         ":CAPIIR",
+         ":CAPISparseTensor",
+@@ -1258,6 +1269,7 @@ cc_binary(
+     features = PYBIND11_FEATURES,
+     linkshared = 1,
+     linkstatic = 0,
++    tags = ["manual"],  # Needs @nanobind, which the module does not provide.
+     deps = [
+         ":CAPIExecutionEngine",
+         ":MLIRBindingsPythonNanobindHeadersAndDeps",
+@@ -1274,6 +1286,7 @@ cc_binary(
+     features = PYBIND11_FEATURES,
+     linkshared = 1,
+     linkstatic = 0,
++    tags = ["manual"],  # Needs @nanobind, which the module does not provide.
+     deps = [
+         ":CAPILinalg",
+         ":MLIRBindingsPythonNanobindHeadersAndDeps",

@@ -1,0 +1,30 @@
+# Upstream-Commit: https://github.com/llvm/llvm-project/commit/9e5023738365a75055443b3eeb0bd9cffe18dc27
+diff --git a/libc/test/libc_test_rules.bzl b/libc/test/libc_test_rules.bzl
+index 6c6d11408..1fafe68a4 100644
+--- a/libc/test/libc_test_rules.bzl
++++ b/libc/test/libc_test_rules.bzl
+@@ -17,6 +17,15 @@ load("@rules_cc//cc:cc_test.bzl", "cc_test")
+ load("//libc:libc_build_rules.bzl", "LIBC_INCOMPATIBLE_WITH_MACOS_X86_64", "libc_common_copts")
+ load("//libc:libc_configure_options.bzl", "LIBC_CONFIGURE_OPTIONS")
+ 
++_TEST_COPTS = select({
++    # GCC only accepts the imaginary and __float128 literal suffixes the
++    # complex and float128 tests use (1.0i, 1.0fi, 1.0q) with GNU extensions
++    # enabled or with this flag. Mirrors
++    # libc/cmake/modules/LLVMLibCTestRules.cmake.
++    "@rules_cc//cc/compiler:gcc": ["-fext-numeric-literals"],
++    "//conditions:default": [],
++})
++
+ _FULL_BUILD_COPTS = [
+     "-nostdlib++",
+     "-nostdlib",
+@@ -65,7 +74,7 @@ def libc_test(
+         name = name,
+         local_defines = local_defines + LIBC_CONFIGURE_OPTIONS,
+         deps = deps,
+-        copts = copts + libc_common_copts(),
++        copts = copts + libc_common_copts() + _TEST_COPTS,
+         linkstatic = 1,
+         # The Darwin backend only supports arm64; see //libc:macos_x86_64.
+         target_compatible_with = target_compatible_with + LIBC_INCOMPATIBLE_WITH_MACOS_X86_64,
