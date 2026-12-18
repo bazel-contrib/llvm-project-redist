@@ -1,0 +1,131 @@
+# Upstream-Commit: https://github.com/llvm/llvm-project/commit/78a1fe99f4935677a285a1f6d789b8b5b01b24b1
+#
+# "[bazel] Update to 9.x" (#225466): the .bazelrc change (Bazel 9 has no
+# WORKSPACE flags left, so `--enable_bzlmod --noenable_workspace` becomes
+# `--check_direct_dependencies=off`) and the mlir example deps. Left out: the
+# clang hunk, which is for the CIR targets this release's overlay does not
+# have, and .bazelversion / MODULE.bazel.lock, which are not shipped.
+diff --git a/.bazelrc b/.bazelrc
+index 4fa0ca42d..84072c976 100644
+--- a/.bazelrc
++++ b/.bazelrc
+@@ -7,7 +7,10 @@
+ # Use sparingly for things common to all compilers and platforms.
+ ###############################################################################
+ 
+-common --enable_bzlmod --noenable_workspace
++# Bazel pulls in higher versions than we pin in the MODULE.bazel, but they
++# might be lower versions for people using older bazel versions, so we don't
++# want to be encouraged to bump them.
++common --check_direct_dependencies=off
+ 
+ # Force the runfiles layout without the legacy `external/<repo>/...` mirror,
+ # to match the Bazel 9+ default once --legacy_external_runfiles is removed.
+diff --git a/mlir/examples/toy/Ch2/BUILD.bazel b/mlir/examples/toy/Ch2/BUILD.bazel
+index 98be2623e..0ce0b4685 100644
+--- a/mlir/examples/toy/Ch2/BUILD.bazel
++++ b/mlir/examples/toy/Ch2/BUILD.bazel
+@@ -47,6 +47,7 @@ cc_binary(
+         ":ToyOpsIncGen",
+         "//llvm:Support",
+         "//mlir:Analysis",
++        "//mlir:BytecodeOpInterface",
+         "//mlir:BytecodeReader",
+         "//mlir:FunctionInterfaces",
+         "//mlir:IR",
+diff --git a/mlir/examples/toy/Ch3/BUILD.bazel b/mlir/examples/toy/Ch3/BUILD.bazel
+index 853db9d93..9890f1561 100644
+--- a/mlir/examples/toy/Ch3/BUILD.bazel
++++ b/mlir/examples/toy/Ch3/BUILD.bazel
+@@ -58,6 +58,7 @@ cc_binary(
+         ":ToyOpsIncGen",
+         "//llvm:Support",
+         "//mlir:Analysis",
++        "//mlir:BytecodeOpInterface",
+         "//mlir:BytecodeReader",
+         "//mlir:FunctionInterfaces",
+         "//mlir:IR",
+diff --git a/mlir/examples/toy/Ch4/BUILD.bazel b/mlir/examples/toy/Ch4/BUILD.bazel
+index 0d71c4f46..c65544dfe 100644
+--- a/mlir/examples/toy/Ch4/BUILD.bazel
++++ b/mlir/examples/toy/Ch4/BUILD.bazel
+@@ -74,6 +74,7 @@ cc_binary(
+         ":ToyOpsIncGen",
+         "//llvm:Support",
+         "//mlir:Analysis",
++        "//mlir:BytecodeOpInterface",
+         "//mlir:BytecodeReader",
+         "//mlir:CallOpInterfaces",
+         "//mlir:CastInterfaces",
+diff --git a/mlir/examples/toy/Ch5/BUILD.bazel b/mlir/examples/toy/Ch5/BUILD.bazel
+index 2624375a6..e084e3bb4 100644
+--- a/mlir/examples/toy/Ch5/BUILD.bazel
++++ b/mlir/examples/toy/Ch5/BUILD.bazel
+@@ -79,6 +79,7 @@ cc_binary(
+         "//mlir:AllPassesAndDialects",
+         "//mlir:Analysis",
+         "//mlir:ArithDialect",
++        "//mlir:BytecodeOpInterface",
+         "//mlir:BytecodeReader",
+         "//mlir:CallOpInterfaces",
+         "//mlir:CastInterfaces",
+diff --git a/mlir/examples/toy/Ch6/BUILD.bazel b/mlir/examples/toy/Ch6/BUILD.bazel
+index 6427c2aab..18f6a32b0 100644
+--- a/mlir/examples/toy/Ch6/BUILD.bazel
++++ b/mlir/examples/toy/Ch6/BUILD.bazel
+@@ -85,6 +85,7 @@ cc_binary(
+         "//mlir:ArithDialect",
+         "//mlir:ArithToLLVM",
+         "//mlir:BuiltinToLLVMIRTranslation",
++        "//mlir:BytecodeOpInterface",
+         "//mlir:BytecodeReader",
+         "//mlir:CallOpInterfaces",
+         "//mlir:CastInterfaces",
+diff --git a/mlir/examples/toy/Ch7/BUILD.bazel b/mlir/examples/toy/Ch7/BUILD.bazel
+index 07ebbb18c..0112e6a9e 100644
+--- a/mlir/examples/toy/Ch7/BUILD.bazel
++++ b/mlir/examples/toy/Ch7/BUILD.bazel
+@@ -85,6 +85,7 @@ cc_binary(
+         "//mlir:ArithDialect",
+         "//mlir:ArithToLLVM",
+         "//mlir:BuiltinToLLVMIRTranslation",
++        "//mlir:BytecodeOpInterface",
+         "//mlir:BytecodeReader",
+         "//mlir:CallOpInterfaces",
+         "//mlir:CastInterfaces",
+diff --git a/mlir/examples/transform/Ch2/BUILD.bazel b/mlir/examples/transform/Ch2/BUILD.bazel
+index d1610fe36..428c9fccf 100644
+--- a/mlir/examples/transform/Ch2/BUILD.bazel
++++ b/mlir/examples/transform/Ch2/BUILD.bazel
+@@ -46,6 +46,7 @@ cc_library(
+     deps = [
+         ":TransformIncGen",
+         "//llvm:Support",
++        "//mlir:BytecodeOpInterface",
+         "//mlir:FuncDialect",
+         "//mlir:IR",
+         "//mlir:SCFDialect",
+diff --git a/mlir/examples/transform/Ch3/BUILD.bazel b/mlir/examples/transform/Ch3/BUILD.bazel
+index 0f7b9abfa..860d2e1a5 100644
+--- a/mlir/examples/transform/Ch3/BUILD.bazel
++++ b/mlir/examples/transform/Ch3/BUILD.bazel
+@@ -65,6 +65,7 @@ cc_library(
+         ":TransformIncGen",
+         ":TransformTypesIncGen",
+         "//llvm:Support",
++        "//mlir:BytecodeOpInterface",
+         "//mlir:CallOpInterfaces",
+         "//mlir:FuncDialect",
+         "//mlir:IR",
+diff --git a/mlir/examples/transform/Ch4/BUILD.bazel b/mlir/examples/transform/Ch4/BUILD.bazel
+index 39e4ddd2b..5d71f2535 100644
+--- a/mlir/examples/transform/Ch4/BUILD.bazel
++++ b/mlir/examples/transform/Ch4/BUILD.bazel
+@@ -46,6 +46,7 @@ cc_library(
+     deps = [
+         ":TransformIncGen",
+         "//llvm:Support",
++        "//mlir:BytecodeOpInterface",
+         "//mlir:FuncDialect",
+         "//mlir:IR",
+         "//mlir:SCFDialect",

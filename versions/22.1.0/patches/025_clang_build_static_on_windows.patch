@@ -1,0 +1,30 @@
+# No upstream equivalent is possible: CMake parity for this release only.
+# clang/Support/Compiler.h makes CLANG_ABI and CLANG_TEMPLATE_ABI
+# __declspec(dllimport) on Windows unless CLANG_BUILD_STATIC is defined, and
+# CMake defines it PUBLIC on every static clang library
+# (clang/cmake/modules/AddClang.cmake, `if(MSVC AND NOT CLANG_LINK_CLANG_DYLIB)`).
+# The overlay never did, so every clang binary fails to link with cl.exe:
+# LNK2019 on llvm::Registry<clang::ParsedAttrInfo>::entries and
+# Registry<clang::PragmaHandler>::entries, plus LNK4217/LNK4286 (locally
+# defined symbol imported) under the msvc config's /WX. Define it on
+# clang:support, which owns the header and which every clang library reaches,
+# so it propagates the way CMake's PUBLIC definition does. Upstream removed
+# the macro in 21f329fdf462 (#239750), where annotations are opt-in instead;
+# a release carrying that change must not carry this patch.
+diff --git a/clang/BUILD.bazel b/clang/BUILD.bazel
+index 2dde265fa..1ff094f7b 100644
+--- a/clang/BUILD.bazel
++++ b/clang/BUILD.bazel
+@@ -1926,6 +1926,12 @@ cc_library(
+     hdrs = glob([
+         "include/clang/Support/*.h",
+     ]),
++    # AddClang.cmake: `if(MSVC AND NOT CLANG_LINK_CLANG_DYLIB)`. Without it
++    # clang/Support/Compiler.h makes CLANG_ABI a dllimport.
++    defines = select({
++        "@platforms//os:windows": ["CLANG_BUILD_STATIC"],
++        "//conditions:default": [],
++    }),
+     includes = ["include"],
+     deps = [
+         "//llvm:Support",
