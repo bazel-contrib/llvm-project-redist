@@ -1,0 +1,21 @@
+# Upstream-Commit: https://github.com/llvm/llvm-project/commit/4bcf1e61eb840dd02b1f73d9e0e7604fcc1051d9
+diff --git a/libc/BUILD.bazel b/libc/BUILD.bazel
+index 26430c4b0..9fdfd3108 100644
+--- a/libc/BUILD.bazel
++++ b/libc/BUILD.bazel
+@@ -1278,6 +1278,7 @@ libc_support_library(
+             "src/__support/OSUtil/linux/aarch64/syscall.h",
+             "src/__support/OSUtil/linux/x86_64/syscall.h",
+         ],
++	"@platforms//os:windows": [],
+     }),
+     deps = [
+         ":__support_common",
+@@ -1319,6 +1320,7 @@ libc_support_library(
+     textual_hdrs = select({
+         "@platforms//os:macos": ["src/__support/OSUtil/darwin/io.h"],
+         "@platforms//os:linux": ["src/__support/OSUtil/linux/io.h"],
++	"@platforms//os:windows": ["src/__support/OSUtil/windows/io.h"],
+     }),
+     deps = [
+         ":__support_common",

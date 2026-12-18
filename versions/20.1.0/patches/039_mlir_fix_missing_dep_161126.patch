@@ -1,0 +1,67 @@
+# Upstream-Commit: https://github.com/llvm/llvm-project/commit/eb420fd669523fa4d8875d43b76326048c52698b
+#
+# The SMT hunk is dropped (this release has no SMT dialect) and
+# TransformDebugExtension already depends on :SideEffectInterfaces here.
+# Without the NVVMDialect dep the macOS layering check rejects
+# NVVMDialect.h's include of mlir/Interfaces/InferIntRangeInterface.h
+# (-Wprivate-header).
+diff --git a/mlir/BUILD.bazel b/mlir/BUILD.bazel
+index fea497c8b..3d176dc2d 100644
+--- a/mlir/BUILD.bazel
++++ b/mlir/BUILD.bazel
+@@ -6551,6 +6551,7 @@ cc_library(
+         ":DialectUtils",
+         ":GPUDialect",
+         ":IR",
++        ":InferIntRangeInterface",
+         ":LLVMDialect",
+         ":NVVMOpsIncGen",
+         ":SideEffectInterfaces",
+@@ -6776,6 +6777,7 @@ cc_library(
+         ":BytecodeOpInterface",
+         ":GPUDialect",
+         ":IR",
++        ":InferIntRangeInterface",
+         ":LLVMDialect",
+         ":ROCDLOpsIncGen",
+         ":SideEffectInterfaces",
+@@ -12689,6 +12691,7 @@ cc_library(
+     srcs = glob(["lib/Dialect/Transform/PDLExtension/*.cpp"]),
+     hdrs = glob(["include/mlir/Dialect/Transform/PDLExtension/*.h"]),
+     deps = [
++        ":BytecodeOpInterface",
+         ":IR",
+         ":PDLDialect",
+         ":PDLInterpDialect",
+@@ -12728,6 +12731,7 @@ cc_library(
+     srcs = glob(["lib/Dialect/Transform/IRDLExtension/*.cpp"]),
+     hdrs = glob(["include/mlir/Dialect/Transform/IRDLExtension/*.h"]),
+     deps = [
++        ":BytecodeOpInterface",
+         ":IR",
+         ":IRDLDialect",
+         ":IRDLInterfacesIncGen",
+@@ -12775,6 +12779,7 @@ cc_library(
+     srcs = glob(["lib/Dialect/Transform/DebugExtension/*.cpp"]),
+     hdrs = glob(["include/mlir/Dialect/Transform/DebugExtension/*.h"]),
+     deps = [
++        ":BytecodeOpInterface",
+         ":IR",
+         ":SideEffectInterfaces",
+         ":Support",
+@@ -12819,6 +12824,7 @@ cc_library(
+     srcs = glob(["lib/Dialect/Transform/LoopExtension/*.cpp"]),
+     hdrs = glob(["include/mlir/Dialect/Transform/LoopExtension/*.h"]),
+     deps = [
++        ":BytecodeOpInterface",
+         ":IR",
+         ":LoopLikeInterface",
+         ":Rewrite",
+@@ -13954,6 +13960,7 @@ cc_library(
+         ":MPIOpsIncGen",
+         ":MPITypesIncGen",
+         ":MemRefDialect",
++        ":SideEffectInterfaces",
+         "//llvm:Support",
+     ],
+ )
