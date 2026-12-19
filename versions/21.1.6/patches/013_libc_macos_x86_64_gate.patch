@@ -1,0 +1,112 @@
+# Proposed upstream as a PR from the bazel-libc-macos-x86_64 branch (the same
+# `macos_x86_64` config_setting and LIBC_INCOMPATIBLE_WITH_MACOS_X86_64 gate;
+# the MPFR wrapper picks it up in the third-party deps patch). The Darwin
+# backend is arm64-only: src/__support/OSUtil/darwin/syscall.h #errors
+# "Unsupported architecture", which takes down __support_osutil_io and with it
+# the unit test logger, printf_converter and every libc test on an Intel Mac.
+# CMake has no darwin/x86_64 libc config that builds either.
+#
+# 19.x also carried a rule-level Windows gate in this patch. It is dropped
+# here on purpose: this release has src/__support/OSUtil/windows/, so libc on
+# Windows is handled per target, as upstream does.
+diff --git a/libc/BUILD.bazel b/libc/BUILD.bazel
+index 05ae63504..f5ea5abe5 100644
+--- a/libc/BUILD.bazel
++++ b/libc/BUILD.bazel
+@@ -82,6 +82,17 @@ config_setting(
+     flag_values = {":mpc": "system"},
+ )
+ 
++# LLVM libc's Darwin backend is arm64-only: src/__support/OSUtil/darwin/
++# syscall.h #errors "Unsupported architecture" on anything else. The build
++# rules mark every libc target incompatible with this platform.
++config_setting(
++    name = "macos_x86_64",
++    constraint_values = [
++        "@platforms//cpu:x86_64",
++        "@platforms//os:macos",
++    ],
++)
++
+ ########################### Header Generation ##################################
+ 
+ py_binary(
+diff --git a/libc/libc_build_rules.bzl b/libc/libc_build_rules.bzl
+index 521883c2e..8b291a655 100644
+--- a/libc/libc_build_rules.bzl
++++ b/libc/libc_build_rules.bzl
+@@ -42,14 +42,27 @@ def libc_release_copts():
+     })
+     return copts + platform_copts
+ 
+-def _libc_library(name, **kwargs):
++# LLVM libc's Darwin backend is arm64-only (src/__support/OSUtil/darwin/
++# syscall.h #errors "Unsupported architecture" otherwise), so on an Intel Mac
++# every target that reaches __support_osutil_io fails to compile. Mark them
++# incompatible there so `bazel build //...` skips them instead of failing.
++LIBC_INCOMPATIBLE_WITH_MACOS_X86_64 = select({
++    Label(":macos_x86_64"): ["@platforms//:incompatible"],
++    "//conditions:default": [],
++})
++
++def _libc_library(name, target_compatible_with = [], **kwargs):
+     """Internal macro to serve as a base for all other libc library rules.
+ 
+     Args:
+       name: Target name.
++      target_compatible_with: Constraints for the cc_library rule.
+       **kwargs: All other attributes relevant for the cc_library rule.
+     """
+ 
++    # The Darwin backend only supports arm64; see the macos_x86_64 setting.
++    target_compatible_with = target_compatible_with + LIBC_INCOMPATIBLE_WITH_MACOS_X86_64
++
+     for attr in ["copts", "local_defines"]:
+         if attr in kwargs:
+             fail("disallowed attribute: '{}' in rule: '{}'".format(attr, name))
+@@ -58,6 +71,7 @@ def _libc_library(name, **kwargs):
+         copts = libc_common_copts(),
+         local_defines = LIBC_CONFIGURE_OPTIONS,
+         linkstatic = 1,
++        target_compatible_with = target_compatible_with,
+         **kwargs
+     )
+ 
+diff --git a/libc/test/libc_test_rules.bzl b/libc/test/libc_test_rules.bzl
+index 9bcbfd9c0..6c6d11408 100644
+--- a/libc/test/libc_test_rules.bzl
++++ b/libc/test/libc_test_rules.bzl
+@@ -14,7 +14,7 @@ When performing tests we make sure to always use the internal version.
+ 
+ load("@rules_cc//cc:cc_library.bzl", "cc_library")
+ load("@rules_cc//cc:cc_test.bzl", "cc_test")
+-load("//libc:libc_build_rules.bzl", "libc_common_copts")
++load("//libc:libc_build_rules.bzl", "LIBC_INCOMPATIBLE_WITH_MACOS_X86_64", "libc_common_copts")
+ load("//libc:libc_configure_options.bzl", "LIBC_CONFIGURE_OPTIONS")
+ 
+ _FULL_BUILD_COPTS = [
+@@ -31,6 +31,7 @@ def libc_test(
+         local_defines = [],
+         use_test_framework = True,
+         full_build = False,
++        target_compatible_with = [],
+         **kwargs):
+     """Add target for a libc test.
+ 
+@@ -43,6 +44,7 @@ def libc_test(
+       full_build: Whether to compile with LIBC_FULL_BUILD and disallow
+           use of system headers. This is useful for tests that include both
+           LLVM libc headers and proxy headers to avoid conflicting definitions.
++      target_compatible_with: Constraints for the cc_test rule.
+       **kwargs: Attributes relevant for a cc_test.
+     """
+     deps = deps + [
+@@ -65,6 +67,8 @@ def libc_test(
+         deps = deps,
+         copts = copts + libc_common_copts(),
+         linkstatic = 1,
++        # The Darwin backend only supports arm64; see //libc:macos_x86_64.
++        target_compatible_with = target_compatible_with + LIBC_INCOMPATIBLE_WITH_MACOS_X86_64,
+         **kwargs
+     )
+ 
