@@ -1,0 +1,30 @@
+# The .bazelrc side of upstream's move to bzlmod, in its final form:
+# Upstream-Commit: https://github.com/llvm/llvm-project/commit/a4456a5ce3fd4a57343c0cc6dd46b2d024985bc4
+# Upstream-Commit: https://github.com/llvm/llvm-project/commit/78a1fe99f4935677a285a1f6d789b8b5b01b24b1
+#
+# This release's .bazelrc still pins WORKSPACE mode
+# (`common --enable_bzlmod=false --enable_workspace`). The redistribution is
+# a bzlmod module, and the presubmit renders these flags onto the command
+# line, so the pin turns the module off in CI and for anyone who copies the
+# flags. "[bazel] Flip --enable_bzlmod to true" (#168555) switched it to
+# `--enable_bzlmod --noenable_workspace`, and "[bazel] Update to 9.x"
+# (#225466) dropped the line (Bazel 9 has no WORKSPACE flags left) for
+# `--check_direct_dependencies=off`. This goes straight to that end state.
+diff --git a/.bazelrc b/.bazelrc
+index 3851e2126..0dc7d045c 100644
+--- a/.bazelrc
++++ b/.bazelrc
+@@ -7,9 +7,10 @@
+ # Use sparingly for things common to all compilers and platforms.
+ ###############################################################################
+ 
+-# Flip off to disable MODULE.bazel until we're ready.
+-# https://github.com/llvm/llvm-project/issues/55924
+-common --enable_bzlmod=false --enable_workspace
++# Bazel pulls in higher versions than we pin in the MODULE.bazel, but they
++# might be lower versions for people using older bazel versions, so we don't
++# want to be encouraged to bump them.
++common --check_direct_dependencies=off
+ 
+ # Force the runfiles layout without the legacy `external/<repo>/...` mirror,
+ # to match the Bazel 9+ default once --legacy_external_runfiles is removed.

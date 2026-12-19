@@ -1,0 +1,29 @@
+# Upstream-Commit: https://github.com/llvm/llvm-project/commit/c44e0095624a153e11943ace485c3b54be7c491d
+# (the same one-line move, against this release's surrounding lines)
+#
+# `//mlir:IR` lists `include/mlir/Bytecode/*.h` under `srcs`, which makes
+# them private headers of the IR module under layering_check. The toy examples
+# and the Transform dialect/extensions include BytecodeOpInterface.h while
+# depending only on `:IR`, so clang rejects the include with "use of private
+# header from outside its module" (-Wprivate-header). Upstream moved the glob
+# back to `hdrs` in #238747.
+diff --git a/mlir/BUILD.bazel b/mlir/BUILD.bazel
+index 598a9cc31..267613f7e 100644
+--- a/mlir/BUILD.bazel
++++ b/mlir/BUILD.bazel
+@@ -363,7 +363,6 @@ cc_library(
+         "lib/IR/*.h",
+         "lib/IR/PDL/*.cpp",
+         "lib/Bytecode/Writer/*.h",
+-        "include/mlir/Bytecode/*.h",
+     ]) + [
+         "include/mlir/IR/OpAsmOpInterface.h.inc",
+         "include/mlir/IR/PDLPatternMatch.h.inc",
+@@ -373,6 +372,7 @@ cc_library(
+     ],
+     hdrs = glob([
+         "include/mlir/IR/*.h",
++        "include/mlir/Bytecode/*.h",
+     ]) + [
+         "include/mlir/Interfaces/CallInterfaces.h",
+         "include/mlir/Interfaces/FoldInterfaces.h",
