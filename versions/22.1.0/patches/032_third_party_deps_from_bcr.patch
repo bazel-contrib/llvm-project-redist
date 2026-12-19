@@ -1,0 +1,157 @@
+# Local equivalent (the redistribution ships its own MODULE.bazel) of:
+# Upstream-Commit: https://github.com/llvm/llvm-project/commit/ef86984f539ff8091ef4e1114a5322fae0fea836
+#
+# Take mpfr, mpc and libpfm from the BCR.
+#
+# This release already has the //third-party:zlib and :zstd wrappers
+# (9626c90c335c, ac4cf404d8f3), but its overlay still expects mpfr, mpc and
+# pfm from upstream's llvm_repos_extension, which builds them with
+# rules_foreign_cc and exposes `<repo>//:<name>_external` / `_system` targets.
+# The generated MODULE.bazel declares the BCR modules upstream main uses, so
+# this points the selects at the BCR targets with local libmpfr_system /
+# libmpc_system / libpfm_system shims, as ef86984f539f does. One redist
+# addition: `pfm_external` is limited to Linux, since libpfm is Linux-only and
+# the BCR module has no gate.
+# mpfr_impl and mpc_impl also inherit libc's macOS x86_64 incompatibility (the
+# Darwin backend is arm64-only, see the libc macOS gate patch), which keeps
+# @mpfr/@mpc/@gmp out of that build.
+diff --git a/libc/BUILD.bazel b/libc/BUILD.bazel
+index ccc94aafe..92506a48a 100644
+--- a/libc/BUILD.bazel
++++ b/libc/BUILD.bazel
+@@ -5,6 +5,7 @@
+ # LLVM libc project.
+ load("@bazel_skylib//lib:selects.bzl", "selects")
+ load("@bazel_skylib//rules:common_settings.bzl", "string_flag")
++load("@rules_cc//cc:cc_library.bzl", "cc_library")
+ load("@rules_python//python:defs.bzl", "py_binary")
+ load(
+     ":libc_build_rules.bzl",
+@@ -83,6 +84,13 @@ config_setting(
+     flag_values = {":mpc": "system"},
+ )
+ 
++cc_library(
++    name = "libmpc_system",
++    linkopts = ["-lmpc"],
++    tags = ["manual"],
++    visibility = ["//libc:__subpackages__"],
++)
++
+ # LLVM libc's Darwin backend is arm64-only: src/__support/OSUtil/darwin/
+ # syscall.h #errors "Unsupported architecture" on anything else. The build
+ # rules mark every libc target incompatible with this platform.
+@@ -123,6 +131,13 @@ libc_support_library(
+     ]),
+ )
+ 
++cc_library(
++    name = "libmpfr_system",
++    linkopts = ["-lmpfr"],
++    tags = ["manual"],
++    visibility = ["//libc:__subpackages__"],
++)
++
+ ################################## Base Config #################################
+ 
+ libc_support_library(
+diff --git a/libc/utils/MPCWrapper/BUILD.bazel b/libc/utils/MPCWrapper/BUILD.bazel
+index 79a2096ae..086744c6a 100644
+--- a/libc/utils/MPCWrapper/BUILD.bazel
++++ b/libc/utils/MPCWrapper/BUILD.bazel
+@@ -5,6 +5,7 @@
+ # A wrapper library over MPC for use with LLVM libc math unittests.
+ 
+ load("@rules_cc//cc:defs.bzl", "cc_library")
++load("//libc:libc_build_rules.bzl", "LIBC_INCOMPATIBLE_WITH_MACOS_X86_64")
+ load("//libc/test:libc_test_rules.bzl", "libc_test_library")
+ 
+ package(default_visibility = ["//visibility:public"])
+@@ -17,12 +18,12 @@ cc_library(
+     target_compatible_with = select({
+         "//conditions:default": [],
+         "//libc:mpc_disable": ["@platforms//:incompatible"],
+-    }),
++    }) + LIBC_INCOMPATIBLE_WITH_MACOS_X86_64,
+     deps = select(
+         {
+             "//conditions:default": [],
+-            "//libc:mpc_external": ["@mpc//:mpc_external"],
+-            "//libc:mpc_system": ["@mpc//:mpc_system"],
++            "//libc:mpc_external": ["@mpc"],
++            "//libc:mpc_system": ["//libc:libmpc_system"],
+         },
+     ),
+ )
+diff --git a/libc/utils/MPFRWrapper/BUILD.bazel b/libc/utils/MPFRWrapper/BUILD.bazel
+index dc934a442..f4ac084f9 100644
+--- a/libc/utils/MPFRWrapper/BUILD.bazel
++++ b/libc/utils/MPFRWrapper/BUILD.bazel
+@@ -5,6 +5,7 @@
+ # A wrapper library over MPFR for use with LLVM libc math unittests.
+ 
+ load("@rules_cc//cc:defs.bzl", "cc_library")
++load("//libc:libc_build_rules.bzl", "LIBC_INCOMPATIBLE_WITH_MACOS_X86_64")
+ load("//libc/test:libc_test_rules.bzl", "libc_test_library")
+ 
+ package(default_visibility = ["//visibility:public"])
+@@ -17,12 +18,12 @@ cc_library(
+     target_compatible_with = select({
+         "//conditions:default": [],
+         "//libc:mpfr_disable": ["@platforms//:incompatible"],
+-    }),
++    }) + LIBC_INCOMPATIBLE_WITH_MACOS_X86_64,
+     deps = select(
+         {
+             "//conditions:default": [],
+-            "//libc:mpfr_external": ["@mpfr//:mpfr_external"],
+-            "//libc:mpfr_system": ["@mpfr//:mpfr_system"],
++            "//libc:mpfr_external": ["@mpfr"],
++            "//libc:mpfr_system": ["//libc:libmpfr_system"],
+         },
+     ),
+ )
+diff --git a/llvm/BUILD.bazel b/llvm/BUILD.bazel
+index cf516741b..c0403a5db 100644
+--- a/llvm/BUILD.bazel
++++ b/llvm/BUILD.bazel
+@@ -4468,8 +4468,11 @@ config_setting(
+     flag_values = {":pfm": "disable"},
+ )
+ 
++# libpfm is Linux-only (perf_event) and the BCR module has no platform gate
++# of its own, so `external` is a no-op elsewhere.
+ config_setting(
+     name = "pfm_external",
++    constraint_values = ["@platforms//os:linux"],
+     flag_values = {":pfm": "external"},
+ )
+ 
+@@ -4478,6 +4481,16 @@ config_setting(
+     flag_values = {":pfm": "system"},
+ )
+ 
++cc_library(
++    name = "libpfm_system",
++    linkopts = ["-lpfm"],
++    tags = ["manual"],
++    target_compatible_with = select({
++        "@platforms//os:linux": [],
++        "//conditions:default": ["@platforms//:incompatible"],
++    }),
++)
++
+ cc_library(
+     name = "maybe_pfm",
+     # We want dependencies of this library to have -DHAVE_LIBPFM conditionally
+@@ -4488,8 +4501,8 @@ cc_library(
+         "//conditions:default": [],
+     }),
+     deps = select({
+-        ":pfm_external": ["@pfm//:pfm_external"],
+-        ":pfm_system": ["@pfm//:pfm_system"],
++        ":pfm_external": ["@pfm"],
++        ":pfm_system": [":libpfm_system"],
+         "//conditions:default": [],
+     }),
+ )
