@@ -24,6 +24,7 @@ from tools.build import (
     extract_cmake_var,
     generate_targets_bzl,
     generate_vars_bzl,
+    transform_extensions,
     transform_module,
 )
 
@@ -296,6 +297,27 @@ class TransformModuleBaselineTest(unittest.TestCase):
         for version in ("20.1.0", "21.1.0.bcr.2"):
             transform_module(self.src, version)
             self.assertIn(dep, (self.src / "MODULE.bazel").read_text())
+
+    def test_baseline_adds_mpc_and_pyyaml_from_llvm_21(self) -> None:
+        # libc reaches @mpc and (through hdrgen) @pyyaml from 21 on.
+        transform_module(self.src, "20.1.0")
+        content = (self.src / "MODULE.bazel").read_text()
+        self.assertNotIn('name = "mpc"', content)
+        self.assertNotIn("use_extension", content)
+
+        transform_module(self.src, "21.1.0")
+        content = (self.src / "MODULE.bazel").read_text()
+        self.assertIn('bazel_dep(name = "mpc", version = "1.4.1.bcr.3")', content)
+        self.assertIn('use_repo(llvm_repos_extension, "pyyaml")', content)
+
+    def test_baseline_extensions_only_from_llvm_21(self) -> None:
+        transform_extensions(self.src, "20.1.0")
+        self.assertFalse((self.src / "extensions.bzl").exists())
+
+        transform_extensions(self.src, "21.1.0.bcr.1")
+        content = (self.src / "extensions.bzl").read_text()
+        self.assertIn('name = "pyyaml"', content)
+        self.assertIn("llvm_repos_extension = module_extension(", content)
 
     def test_baseline_has_module_name_and_version(self) -> None:
         transform_module(self.src, "17.0.3.bcr.5")

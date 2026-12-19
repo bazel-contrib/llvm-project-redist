@@ -372,15 +372,73 @@ bazel_dep(name = "libpfm", version = "4.13.0", repo_name = "pfm")
 
 # Baseline dependencies an overlay only reaches from a given LLVM major on, as
 # (first major, tier, bazel_dep line). "floor" lines join the compatibility
-# floor, in upstream's order.
+# floor, in upstream's order; "latest" lines join the latest pins.
 #
 # protobuf: clang/BUILD.bazel gained proto_library/cc_proto_library targets for
 # clang-fuzzer in 20 (0e417a700f36), and Bazel 9 only has those rules through
 # @com_google_protobuf, so the whole clang package fails to load without it.
 # Same pin and repo_name as upstream's MODULE.bazel (930066f6e4e4).
+#
+# mpc: libc's complex-math tests compare against MPC through
+# //libc/utils/MPCWrapper from 21 (@mpc, which upstream takes from the BCR
+# since ef86984f539f).
 _BASELINE_DEPS_SINCE = (
     (20, "floor", 'bazel_dep(name = "protobuf", version = "35.0", repo_name = "com_google_protobuf")'),
+    (21, "latest", 'bazel_dep(name = "mpc", version = "1.4.1.bcr.3")'),
 )
+
+# From 21, libc generates its public headers with hdrgen, a py_binary that
+# imports yaml (//libc:hdrgen -> @pyyaml//:yaml). PyYAML is not in the BCR;
+# upstream's extensions.bzl fetches it with http_archive, and releases that
+# ship that file get it through transform_extensions. 21.x has the dependency
+# but predates the file, so generate the same repository for it: the archive,
+# checksum and BUILD content are upstream's llvm_repos_extension verbatim.
+_BASELINE_EXTENSIONS_SINCE = 21
+
+_BASELINE_EXTENSIONS_BZL = '''\
+# This file is licensed under the Apache License v2.0 with LLVM Exceptions.
+# See https://llvm.org/LICENSE.txt for license information.
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+"""bzlmod extensions for llvm-project"""
+
+load("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+_PYYAML_CONTENT = """\\
+load("@rules_python//python:defs.bzl", "py_library")
+
+package(
+    default_visibility = ["//visibility:public"],
+    # BSD/MIT-like license (for PyYAML)
+    licenses = ["notice"],
+)
+
+py_library(
+    name = "yaml",
+    srcs = glob(["yaml/*.py"]),
+)
+"""
+
+def _llvm_repos_extension_impl(module_ctx):
+    http_archive(
+        name = "pyyaml",
+        url = "https://github.com/yaml/pyyaml/archive/refs/tags/5.1.zip",
+        sha256 = "f0a35d7f282a6d6b1a4f3f3965ef5c124e30ed27a0088efb97c0977268fd671f",
+        strip_prefix = "pyyaml-5.1/lib3",
+        build_file_content = _PYYAML_CONTENT,
+    )
+
+    return module_ctx.extension_metadata(reproducible = True)
+
+llvm_repos_extension = module_extension(
+    implementation = _llvm_repos_extension_impl,
+)
+'''
+
+_BASELINE_EXTENSIONS_MODULE_STANZA = """
+llvm_repos_extension = use_extension(":extensions.bzl", "llvm_repos_extension")
+use_repo(llvm_repos_extension, "pyyaml")
+"""
 
 
 def _llvm_major(version: str) -> int:
@@ -391,10 +449,15 @@ def _baseline_module_source(version: str) -> str:
     """The baseline MODULE.bazel for *version* (an LLVM or ``.bcr.N`` version)."""
     major = _llvm_major(version)
     floor = [line for since, tier, line in _BASELINE_DEPS_SINCE if tier == "floor" and major >= since]
-    return _BASELINE_MODULE_BAZEL.format(
+    latest = [line for since, tier, line in _BASELINE_DEPS_SINCE if tier == "latest" and major >= since]
+    source = _BASELINE_MODULE_BAZEL.format(
         version=version,
         floor_deps="".join(f"{line}\n" for line in floor),
     )
+    source += "".join(f"{line}\n" for line in latest)
+    if major >= _BASELINE_EXTENSIONS_SINCE:
+        source += _BASELINE_EXTENSIONS_MODULE_STANZA
+    return source
 
 
 def transform_module(src_dir: Path, version: str) -> None:
@@ -411,8 +474,8 @@ def transform_module(src_dir: Path, version: str) -> None:
         output.write_text(_baseline_module_source(version))
 
 
-def transform_extensions(src_dir: Path) -> None:
-    """Transform ``extensions.bzl`` if present in the upstream Bazel files."""
+def transform_extensions(src_dir: Path, version: str) -> None:
+    """Transform the upstream ``extensions.bzl`` or generate a baseline."""
     upstream = src_dir / "utils" / "bazel" / "extensions.bzl"
     output = src_dir / "extensions.bzl"
 
@@ -420,6 +483,9 @@ def transform_extensions(src_dir: Path) -> None:
         logging.info("Transforming extensions.bzl")
         result = _transform_extensions_source(upstream.read_text())
         output.write_text(result)
+    elif _llvm_major(version) >= _BASELINE_EXTENSIONS_SINCE:
+        logging.info("No upstream extensions.bzl, generating baseline")
+        output.write_text(_BASELINE_EXTENSIONS_BZL)
     else:
         logging.info("No upstream extensions.bzl, skipping")
 
@@ -574,7 +640,7 @@ def prepare_source(
     apply_patches(src_dir, patch_dir)
 
     transform_module(src_dir, version)
-    transform_extensions(src_dir)
+    transform_extensions(src_dir, version)
 
     generate_vars_bzl(src_dir)
     generate_targets_bzl(src_dir)

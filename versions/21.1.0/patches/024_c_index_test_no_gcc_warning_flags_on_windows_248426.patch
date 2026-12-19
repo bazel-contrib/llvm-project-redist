@@ -1,0 +1,20 @@
+# Upstream-Commit: https://github.com/llvm/llvm-project/commit/2b53d8b8798af1fde54ad925f7a874fe0a80b9fa
+diff --git a/clang/BUILD.bazel b/clang/BUILD.bazel
+index 19dacbc11..3952869df 100644
+--- a/clang/BUILD.bazel
++++ b/clang/BUILD.bazel
+@@ -2047,9 +2047,11 @@ cc_binary(
+         "tools/c-index-test/c-index-test.c",
+         "tools/c-index-test/core_main.cpp",
+     ],
+-    copts = [
+-        "-Wno-uninitialized",
+-    ],
++    copts = select({
++        # cl.exe rejects clang/gcc-style -W flags (D8021).
++        "@platforms//os:windows": [],
++        "//conditions:default": ["-Wno-uninitialized"],
++    }),
+     stamp = 0,
+     deps = [
+         ":ast",
